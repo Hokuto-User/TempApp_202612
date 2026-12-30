@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会議室予約 完成イメージ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1120px;padding:28px 20px 60px;background:#eceff3;color:#1f2733;font:15px/1.7 "Yu Gothic UI","Hiragino Sans",sans-serif}
+h1{font-size:24px;margin:0}h2{font-size:19px;margin:40px 0 4px}p{margin:4px 0 12px}
+.wrap{overflow-x:auto}
+.app{position:relative;width:1366px;height:768px;zoom:.78;background:#fff;border:1px solid #b9c0cb;font-size:16px}
+.app>*{position:absolute}
+.b{background:#38589b;color:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.i{border:2px solid #7d8796;border-radius:4px;background:#fff;display:flex;align-items:center;padding:0 10px;height:40px;white-space:nowrap}
+.i.d::after{content:"▾";margin-left:auto}.i.c::after{content:"▦";margin-left:auto}
+.i.off{background:#f0f1f3;color:#6b7481;border-color:#c3c9d2}
+.l{height:40px;display:flex;align-items:center}
+.day{width:46px;height:40px;border-radius:4px;display:flex;align-items:center;justify-content:center;background:#c8cdd4;color:#1f2733}
+.day.on{background:#38599b;color:#fff}
+.grid{left:20px;top:65px;width:1326px;display:grid}
+.grid div{height:27px;border:1px solid #dde1e7;font-size:14px;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.grid .h{background:#f5f6f8}.grid .t{background:#ffecaa}.grid .p{background:#ebecee}.grid .e{background:#bed7f0;border-color:#bed7f0}
+.grid .x{background:#f5aaa5;border-color:#f5aaa5}
+.site{display:flex;width:1078px;background:#fff;border:1px solid #c9ced6}
+.menu{width:180px;flex:none;border-right:1px solid #e3e6eb;padding:14px 0;font-size:14px}.menu span{display:block;padding:7px 18px}.menu .on{background:#eef0f3;border-left:3px solid #38589b;font-weight:600}
+.main{padding:14px 18px 20px}.main h3{margin:0 0 12px;font-size:24px}.main .app{zoom:.62;border:0}
+.msg{color:#b3261e;white-space:pre-line}
+.sp{background:#fff;border:1px solid #c9ced6;padding:16px 20px;overflow-x:auto}
+.sp small{color:#5d6878}.sp h3{margin:0 0 10px;font-size:18px}
+.bar{display:flex;gap:20px;border-block:1px solid #e3e6eb;padding:7px 0;margin-bottom:6px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid #e8eaee}th{color:#5d6878;font-weight:600}
+</style></head><body>
+<h1>会議室予約 完成イメージ</h1>
+<p>「会議室予約_PowerApps手順書.md」のとおりに作った場合の見本です。操作はできません。予約の内容は架空で、今日を2027年1月13日としています。色や文字の見え方は実際と多少違います。</p>
+
+<h2>Power Apps 1. 空き状況: 1日(全室)</h2>
+<p>白い枠を押すと新しい予約、青い枠を押すと内容の表示・変更です。↻ は定期予約です。予約の最初の段に「用件 (予約者)」が出ます。</p>
+<div class="wrap"><div class="app" id="day"></div></div>
+
+<h2>Power Apps 2. 空き状況: 週</h2>
+<p>上の切り替え欄で会議室を選ぶと、その部屋の月〜日が出ます。「&lt;」「&gt;」で1週間ずつ動きます。黄色の見出しは今日、灰色は過去の日です。</p>
+<div class="wrap"><div class="app" id="week"></div></div>
+
+<h2>Power Apps 3. 定期予約の登録</h2>
+<p>1月14日から毎週月曜と木曜に登録し、1日だけ埋まっていた場合です。間隔、曜日、終わり方は、繰り返しの種類に合わせて表示されます。</p>
+<div class="wrap"><div class="app" id="new"></div></div>
+
+<h2>Power Apps 4. 定期予約を押したとき</h2>
+<p>Outlookと同じように、この回だけか全体かを先に選びます。</p>
+<div class="wrap"><div class="app" id="ask" style="height:300px"></div></div>
+
+<h2>Power Apps 5. 「定期的なアイテム全体」を開いたとき</h2>
+<p>用件、予約者、会議室、時刻をまとめて変更できます。日付は変えられません。削除は、確認のボタンをもう一度押すと実行されます。</p>
+<div class="wrap"><div class="app" id="all"></div></div>
+<p>「この回のみ」を選んだ場合は日付も変更でき、削除ボタンは「この回を削除」と「この回以降を削除」の2つになります。</p>
+
+<h2>Power Apps 6. 同じ枠を、直前に他の人が予約したとき</h2>
+<p>2人が同時に「予約する」を押しても、同じ会議室・同じ開始時刻の予約は、SharePointが1件しか受け付けません。間に合わなかった人にはこの画面が出て、予約は入りません。</p>
+<div class="wrap"><div class="app" id="late"></div></div>
+
+<h2>Power Apps 7. 重複が残ったとき</h2>
+<p>開始時刻が違う予約の重なりは、アプリが読み直して取り消します。通信が切れたときなどに、まれに残った場合は、重なっている予約が赤く出ます。どちらかを変更または削除してください。見本は、会議室Aの 10:00-11:00 と 10:30-11:30 が重なった例です。後の予約の用件は、赤い枠のいちばん下の段(11:00)にマウスを合わせると出ます。</p>
+<div class="wrap"><div class="app" id="dup" style="height:390px;overflow:hidden"></div></div>
+
+<h2>SharePoint 1. 予約ページ</h2>
+<p>利用者は、サイトの左メニューの「会議室予約」からこのページを開いて使います。画面の中身は Power Apps 1〜7 と同じです。</p>
+<div class="wrap"><div class="site"><div class="menu"><span>ホーム</span><span class="on">会議室予約</span><span>ドキュメント</span><span>ページ</span><span>サイト コンテンツ</span></div>
+<div class="main"><h3>会議室予約</h3><div class="app" id="embed"></div></div></div></div>
+
+<h2>SharePoint 2. Rooms(会議室)</h2>
+<p>部屋名を変えるときや、部屋を増やすときに管理者が編集します。</p>
+<div class="sp"><small>自社用サイト</small><h3>Rooms</h3><div class="bar"><span>＋ 新しいアイテムの追加</span><span>グリッド ビューでの編集</span><span>エクスポート</span></div>
+<table><tr><th>Title<th>RoomNo</tr><tr><td>会議室A<td>1</tr><tr><td>会議室B<td>2</tr><tr><td>会議室C<td>3</tr></table></div>
+
+<h2>SharePoint 3. Reservations(予約)</h2>
+<p>アプリが読み書きするデータの置き場です。普段は開きません。定期予約は1回が1行になり、同じ SeriesId でまとまります。</p>
+<div class="sp"><small>自社用サイト</small><h3>Reservations</h3><div class="bar"><span>＋ 新しいアイテムの追加</span><span>グリッド ビューでの編集</span><span>エクスポート</span></div>
+<table id="res"></table></div>
+<p>DateKey は日付(20270114 = 2027年1月14日)、StartMin と EndMin は0時からの分数(600 = 10:00)です。SlotKey は「会議室-日付-開始」で、同じ値の行は2つ作れません。同時予約による重複を防ぐための列です。</p>
+
+<script>
+const $=id=>document.getElementById(id);
+const add=(p,c,x,y,w,h,t)=>{const e=document.createElement('div');e.className=c;e.style.cssText=`left:${x}px;top:${y}px;`+(w?`width:${w}px;`:'')+(h?`height:${h}px`:'');e.textContent=t;$(p).append(e)};
+// ev: [列, 開始, 終了, 文字]
+function grid(p,view,range,heads,ev,today,past){
+  [['b',20,60,'<'],['i c',90,200,'2027/01/14'],['b',300,60,'>'],['b',370,90,'今日'],['b',470,90,'更新'],['i d',580,260,view],['l',860,400,range]].forEach(([c,x,w,t])=>add(p,c,x,15,w,40,t));
+  const g=document.createElement('div');g.className='grid';g.style.gridTemplateColumns=`repeat(${heads.length+1},1fr)`;
+  const cell=(c,t)=>{const d=document.createElement('div');d.className=c;d.textContent=t;g.append(d)};
+  cell('h','');heads.forEach((h,i)=>cell(i+1===today?'t':'h',h));
+  for(let t=480;t<1200;t+=30){cell('h',`${t/60|0}:${String(t%60).padStart(2,'0')}`);
+    for(let c=1;c<=heads.length;c++){const e=ev.find(e=>e[0]===c&&e[1]<=t&&e[2]>t);cell(e?e[4]||'e':c<=past?'p':'',e&&e[1]===t?e[3]:'')}}
+  $(p).append(g);
+}
+const R=['会議室A','会議室B','会議室C'];
+for(const p of ['day','embed'])grid(p,'1日(全室)','1/14(木)',R,[[1,540,630,'営業会議 (佐藤)'],[2,600,660,'↻ 開発定例 (山田)'],[2,840,900,'採用面接 (高橋)'],[3,780,840,'面談 (鈴木)'],[1,840,960,'↻ 月次報告 (田中)'],[3,960,1080,'社内研修 (高橋)']],0,0);
+grid('dup','1日(全室)','1/14(木)',R,[[1,600,660,'商品企画 (伊藤)','x'],[1,630,690,'採用打合せ (鈴木)','x'],[2,600,660,'↻ 開発定例 (山田)']],0,0);
+grid('week','週: 会議室B','1/11(月)〜1/17(日)',['1/11(月)','1/12(火)','1/13(水)','1/14(木)','1/15(金)','1/16(土)','1/17(日)'],[[1,780,840,'打合せ (鈴木)'],[2,600,720,'勉強会 (田中)'],[3,540,570,'朝礼 (佐藤)'],[3,900,960,'レビュー (田中)'],[4,600,660,'↻ 開発定例 (山田)'],[4,840,900,'採用面接 (高橋)'],[5,960,1050,'週報確認 (佐藤)']],3,2);
+const labels=(p,a)=>a.forEach(([y,t])=>add(p,'l',40,y,0,0,t)), base=[[40,'用件'],[95,'予約者'],[150,'会議室'],[205,'日付'],[260,'時刻']];
+const fields=(p,off,v=['開発定例','山田','会議室B','10:00','11:00'])=>{labels(p,base);[['i',40,500,v[0]],['i',95,500,v[1]],['i d',150,300,v[2]],['i c'+off,205,300,'2027/01/14'],['i d',260,140,v[3]]].forEach(([c,y,w,t])=>add(p,c,200,y,w,0,t));add(p,'l',352,260,0,0,'〜');add(p,'i d',380,260,140,0,v[4])};
+fields('new','');
+labels('new',[[330,'繰り返し'],[385,'間隔'],[440,'曜日'],[495,'終わり方']]);
+[['i d',330,300,'毎週'],['i d',385,140,'1'],['i d',495,160,'回数']].forEach(([c,y,w,t])=>add('new',c,200,y,w,0,t));
+add('new','l',350,385,0,0,'週ごと');add('new','i',375,495,100,0,'10');
+[...'月火水木金土日'].forEach((d,i)=>add('new','day'+(i===0||i===3?' on':''),200+i*55,440,0,0,d));
+add('new','b',200,580,160,45,'予約する');add('new','b',380,580,120,45,'戻る');
+add('new','msg',740,40,580,0,'10回のうち1回は、すでに予約が入っています。\n・1/18 10:00-11:00 来客 (佐藤)');add('new','b',740,300,280,40,'空いている日だけ予約する');
+add('ask','l',200,50,0,0,'「開発定例」は定期予約です。どちらを開きますか？');
+add('ask','b',200,120,260,50,'この回のみ');add('ask','b',480,120,320,50,'定期的なアイテム全体');add('ask','b',820,120,120,50,'戻る');
+add('ask','l',200,200,0,0,'全体の変更は、今日以降の回にまとめて反映されます。終わった回は変わりません。');
+fields('all',' off');add('all','l',740,350,0,0,'定期予約の全体(今日以降)を変更します。');
+add('all','b',200,580,160,45,'変更を保存');add('all','b',380,580,120,45,'戻る');add('all','b',740,580,260,45,'今日以降をすべて削除');add('all','b',740,640,440,45,'今日以降をすべて削除します。よろしければ押す');
+fields('late','',['商品企画','伊藤','会議室A','13:00','13:30']);labels('late',[[330,'繰り返し']]);add('late','i d',200,330,300,0,'繰り返さない');
+add('late','b',200,580,160,45,'予約する');add('late','b',380,580,120,45,'戻る');
+add('late','msg',740,40,580,0,'予約できませんでした。直前に他の予約が入ったか、通信や権限に問題があります。');
+const M='@example.com',S='R-3f2a…',Y=['山田','yamada'+M,S];
+$('res').innerHTML='<tr>'+['Title','RoomNo','DateKey','StartMin','EndMin','Organizer','OwnerEmail','SeriesId','SlotKey'].map(x=>`<th>${x}`).join('')+'</tr>'+
+[['営業会議',1,20270114,540,630,'佐藤','sato'+M,'S-91bc…'],['来客',2,20270118,600,660,'佐藤','sato'+M,'S-c07d…'],['開発定例',2,20270114,600,660,...Y],['開発定例',2,20270121,600,660,...Y],['開発定例',2,20270125,600,660,...Y],['開発定例',2,20270128,600,660,...Y]].map(r=>[...r,r.slice(1,4).join('-')]).map(r=>'<tr>'+r.map(x=>`<td>${x}`).join('')+'</tr>').join('');
+</script></body></html>

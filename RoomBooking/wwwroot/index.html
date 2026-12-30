@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会議室予約</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>会議室予約</h1>
+  <div class="nav">
+    <button id="prev" aria-label="前へ">‹</button>
+    <button id="today">今日</button>
+    <button id="next" aria-label="次へ">›</button>
+    <input type="date" id="date" aria-label="表示する日付" required>
+  </div>
+  <strong id="range"></strong>
+  <div class="views">
+    <select id="view" aria-label="表示の切り替え"></select>
+    <button id="new" class="primary">予約する</button>
+  </div>
+</header>
+
+<p id="error" class="banner" role="alert" hidden></p>
+<main id="calendar"></main>
+<p id="toast" role="status"></p>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <form id="form" novalidate>
+    <h2 id="dialog-title"></h2>
+    <p id="series-note" class="note" hidden>定期予約のうちの1回です。変更はこの回だけに反映されます。</p>
+
+    <label>用件 <input name="title" maxlength="100" autocomplete="off"></label>
+    <label>予約者 <input name="organizer" maxlength="50" autocomplete="name"></label>
+    <label>会議室 <select name="roomId"></select></label>
+    <div class="row">
+      <label>日付 <input type="date" name="date"></label>
+      <label>開始 <select name="start"></select></label>
+      <label>終了 <select name="end"></select></label>
+    </div>
+
+    <fieldset id="repeat-box">
+      <legend>定期予約</legend>
+      <label>繰り返し
+        <select name="repeat">
+          <option value="">繰り返さない</option>
+          <option value="daily">毎日</option>
+          <option value="weekdays">平日(月〜金)</option>
+          <option value="weekly">毎週・隔週など</option>
+          <option value="monthlyDate"></option>
+          <option value="monthlyWeekday"></option>
+        </select>
+      </label>
+      <div id="weekly" hidden>
+        <label>間隔
+          <select name="interval">
+            <option value="1">毎週</option><option value="2">隔週</option>
+            <option value="3">3週ごと</option><option value="4">4週ごと</option>
+          </select>
+        </label>
+        <div id="days" class="days" role="group" aria-label="曜日"></div>
+      </div>
+      <label id="until" hidden>終了日(最長1年) <input type="date" name="until"></label>
+    </fieldset>
+
+    <div id="message" class="message" role="alert" hidden></div>
+
+    <div class="actions" id="main-actions">
+      <button type="button" id="delete" class="danger">削除</button>
+      <span class="spacer"></span>
+      <button type="button" id="cancel">閉じる</button>
+      <button type="submit" id="save" class="primary"></button>
+    </div>
+    <div class="actions wrap" id="delete-actions" hidden>
+      <span id="delete-question"></span>
+      <button type="button" class="danger" data-scope="one"></button>
+      <button type="button" class="danger series" data-scope="following">この回以降すべて</button>
+      <button type="button" class="danger series" data-scope="all">過去も含む全回</button>
+      <button type="button" id="delete-back">やめる</button>
+    </div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

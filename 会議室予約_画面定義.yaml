@@ -1,0 +1,1192 @@
+Screens:
+  scrDay:
+    Properties:
+      Fill: =RGBA(255, 255, 255, 1)
+      OnVisible: |-
+        =If(gReady, Select(btnReload))
+    Children:
+      - btnPrev:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =40
+            OnSelect: |-
+              =Set(gDate, DateAdd(gDate, If(gView = 0, -1, -7), TimeUnit.Days)); Select(btnReload)
+            Size: |-
+              =13
+            Text: |-
+              ="<"
+            Width: |-
+              =60
+            X: |-
+              =20
+            Y: |-
+              =15
+      - dpDay:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: |-
+              =gDate
+            Height: |-
+              =40
+            OnChange: |-
+              =If(!IsBlank(dpDay.SelectedDate) && dpDay.SelectedDate <> gDate, Set(gDate, dpDay.SelectedDate); Select(btnReload))
+            Size: |-
+              =13
+            Width: |-
+              =200
+            X: |-
+              =90
+            Y: |-
+              =15
+      - btnNext:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =40
+            OnSelect: |-
+              =Set(gDate, DateAdd(gDate, If(gView = 0, 1, 7), TimeUnit.Days)); Select(btnReload)
+            Size: |-
+              =13
+            Text: |-
+              =">"
+            Width: |-
+              =60
+            X: |-
+              =300
+            Y: |-
+              =15
+      - btnToday:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =40
+            OnSelect: |-
+              =Set(gDate, Today()); Select(btnReload)
+            Size: |-
+              =13
+            Text: |-
+              ="今日"
+            Width: |-
+              =90
+            X: |-
+              =370
+            Y: |-
+              =15
+      - btnReload:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =40
+            OnSelect: |-
+              =Refresh(Reservations);
+              Set(gTodayKey, Year(Today()) * 10000 + Month(Today()) * 100 + Day(Today()));
+              Set(gMonday, DateAdd(gDate, 1 - Weekday(gDate, StartOfWeek.Monday), TimeUnit.Days));
+              // 表の列。1日表示は会議室ごと、週表示は月〜日
+              ClearCollect(colCols,
+                  If(gView = 0,
+                      ForAll(colRooms As m,
+                          {Col: m.RoomNo, Title: m.Name, RoomNo: m.RoomNo, DKey: Year(gDate) * 10000 + Month(gDate) * 100 + Day(gDate)}),
+                      ForAll(Sequence(7),
+                          With({d: DateAdd(gMonday, Value - 1, TimeUnit.Days)},
+                              {Col: Value, Title: Month(d) & "/" & Day(d) & "(" & Mid("月火水木金土日", Value, 1) & ")",
+                               RoomNo: gView, DKey: Year(d) * 10000 + Month(d) * 100 + Day(d)}))));
+              Set(gViewFrom, Min(colCols, DKey));
+              Set(gViewTo, Max(colCols, DKey));
+              ClearCollect(colDay,
+                  ForAll(Filter(Reservations, DateKey >= gViewFrom && DateKey <= gViewTo) As r,
+                      {Id: r.ID, Title: r.Title, RoomNo: r.RoomNo, DateKey: r.DateKey, StartMin: r.StartMin,
+                       EndMin: r.EndMin, Organizer: r.Organizer, OwnerEmail: r.OwnerEmail, SeriesId: r.SeriesId}));
+              // 時間が重なっている予約(通常は0件)。表で赤く示す
+              ClearCollect(colDup,
+                  ForAll(Filter(colDay As a, CountRows(Filter(colDay As b, b.Id <> a.Id && b.RoomNo = a.RoomNo && b.DateKey = a.DateKey
+                          && b.StartMin < a.EndMin && b.EndMin > a.StartMin)) > 0) As d, {Id: d.Id}));
+              Set(gCols, CountRows(colCols) + 1);
+              ClearCollect(colGrid,
+                  ForAll(Sequence(((gClose - gOpen) / gStep + 1) * gCols),
+                      With({cRow: RoundDown((Value - 1) / gCols, 0), cCol: Mod(Value - 1, gCols)},
+                          With({cT: gOpen + (cRow - 1) * gStep, cRoom: LookUp(colCols, Col = cCol).RoomNo, cKey: LookUp(colCols, Col = cCol).DKey},
+                              {Row: cRow, Col: cCol, T: cT, RoomNo: cRoom, DKey: cKey,
+                               R: LookUp(colDay, cRow > 0 && cCol > 0 && RoomNo = cRoom && DateKey = cKey && StartMin <= cT && EndMin > cT)}))))
+            Size: |-
+              =13
+            Text: |-
+              ="更新"
+            Width: |-
+              =90
+            X: |-
+              =470
+            Y: |-
+              =15
+      - ddView:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Default: |-
+              =LookUp(colViews, V = gView).Label
+            Height: |-
+              =40
+            Items: |-
+              =colViews
+            Items.Value: |-
+              =Label
+            OnChange: |-
+              =If(ddView.Selected.V <> gView, Set(gView, ddView.Selected.V); Select(btnReload))
+            Size: |-
+              =13
+            Width: |-
+              =260
+            X: |-
+              =580
+            Y: |-
+              =15
+      - lblRange:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              =If(gView = 0,
+                  Month(gDate) & "/" & Day(gDate) & "(" & Mid("月火水木金土日", Weekday(gDate, StartOfWeek.Monday), 1) & ")",
+                  LookUp(colCols, Col = 1).Title & "〜" & LookUp(colCols, Col = 7).Title)
+            Width: |-
+              =400
+            X: |-
+              =860
+            Y: |-
+              =15
+      - tmrReload:
+          Control: Timer@2.1.0
+          Properties:
+            AutoStart: |-
+              =true
+            Duration: |-
+              =60000
+            Height: |-
+              =1
+            OnTimerEnd: |-
+              =If(gReady, Select(btnReload))
+            Repeat: |-
+              =true
+            Visible: |-
+              =false
+            Width: |-
+              =1
+            X: |-
+              =0
+            Y: |-
+              =0
+      - tmrStart:
+          Control: Timer@2.1.0
+          Properties:
+            AutoStart: |-
+              =false
+            Duration: |-
+              =100
+            Height: |-
+              =1
+            OnTimerEnd: |-
+              =Select(btnReload)
+            Repeat: |-
+              =false
+            Start: |-
+              =gReady
+            Visible: |-
+              =false
+            Width: |-
+              =1
+            X: |-
+              =0
+            Y: |-
+              =0
+      - galGrid:
+          Control: Gallery@2.15.0
+          Variant: Vertical
+          Properties:
+            Height: |-
+              =695
+            Items: |-
+              =colGrid
+            ShowScrollbar: |-
+              =true
+            TemplatePadding: |-
+              =0
+            TemplateSize: |-
+              =27
+            Width: |-
+              =1326
+            WrapCount: |-
+              =gCols
+            X: |-
+              =20
+            Y: |-
+              =65
+          Children:
+            - btnCell:
+                Control: Classic/Button@2.2.0
+                Properties:
+                  BorderColor: |-
+                    =RGBA(221, 225, 231, 1)
+                  BorderThickness: |-
+                    =1
+                  Color: |-
+                    =RGBA(31, 39, 51, 1)
+                  Fill: |-
+                    =If(
+                        // 週表示では、今日の見出しに色を付ける
+                        ThisItem.Row = 0 && gView > 0 && ThisItem.DKey = gTodayKey, RGBA(255, 236, 170, 1),
+                        ThisItem.Row = 0 || ThisItem.Col = 0, RGBA(245, 246, 248, 1),
+                        // 重複している予約は赤
+                        !IsBlank(ThisItem.R.Id) && !IsBlank(LookUp(colDup, Id = ThisItem.R.Id).Id), RGBA(245, 170, 165, 1),
+                        !IsBlank(ThisItem.R.Id), RGBA(190, 215, 240, 1),
+                        ThisItem.DKey < gTodayKey, RGBA(235, 236, 238, 1),
+                        RGBA(255, 255, 255, 1))
+                  FontWeight: |-
+                    =FontWeight.Normal
+                  Height: |-
+                    =Parent.TemplateHeight
+                  HoverBorderColor: |-
+                    =RGBA(221, 225, 231, 1)
+                  HoverColor: |-
+                    =RGBA(31, 39, 51, 1)
+                  HoverFill: |-
+                    =Self.Fill
+                  OnSelect: |-
+                    =If(
+                        ThisItem.Row = 0 || ThisItem.Col = 0, false,
+                        !IsBlank(ThisItem.R.Id),
+                            Set(gSel, ThisItem.R);
+                            Set(gScope, "one");
+                            // 変更できる定期予約だけ、「この回のみ」か「全体」かを確認する
+                            If(StartsWith(gSel.SeriesId, "R-") && ThisItem.DKey >= gTodayKey && (gSel.OwnerEmail = gMe || gIsAdmin),
+                                Navigate(scrAsk), Navigate(scrEdit)),
+                        ThisItem.DKey < gTodayKey, Notify("過去の日付には予約できません。", NotificationType.Warning),
+                        Set(gSel, {Id: 0, Title: "", RoomNo: ThisItem.RoomNo, DateKey: ThisItem.DKey, StartMin: ThisItem.T,
+                            EndMin: Min(ThisItem.T + 30, gClose), Organizer: gMyName, OwnerEmail: gMe, SeriesId: ""});
+                        Set(gScope, "new");
+                        Navigate(scrEdit))
+                  PaddingBottom: |-
+                    =0
+                  PaddingTop: |-
+                    =0
+                  PressedBorderColor: |-
+                    =RGBA(221, 225, 231, 1)
+                  PressedColor: |-
+                    =RGBA(31, 39, 51, 1)
+                  PressedFill: |-
+                    =Self.Fill
+                  RadiusBottomLeft: |-
+                    =0
+                  RadiusBottomRight: |-
+                    =0
+                  RadiusTopLeft: |-
+                    =0
+                  RadiusTopRight: |-
+                    =0
+                  Size: |-
+                    =11
+                  Text: |-
+                    =If(
+                        ThisItem.Row = 0, LookUp(colCols, Col = ThisItem.Col).Title,
+                        ThisItem.Col = 0, LookUp(colTimes, T = ThisItem.T).Label,
+                        IsBlank(ThisItem.R.Id), "",
+                        // 最初の段に「用件 (予約者)」を出す。長いと折り返して欠けるので、列の幅に合わせて切る
+                        ThisItem.T = ThisItem.R.StartMin,
+                            With({n: If(gView = 0, 18, 7), m: If(gView = 0, 9, 4), title: ThisItem.R.Title, org: ThisItem.R.Organizer},
+                                With({who: If(Len(org) > m, Left(org, m - 1) & "…", org)},
+                                    If(StartsWith(ThisItem.R.SeriesId, "R-"), "↻ ", "")
+                                        & If(Len(title) + Len(who) > n, Left(title, n - 1 - Len(who)) & "…", title)
+                                        & " (" & who & ")")),
+                        "")
+                  Tooltip: |-
+                    =If(IsBlank(ThisItem.R.Id), "",
+                        LookUp(colTimes, T = ThisItem.R.StartMin).Label & "-" & LookUp(colTimes, T = ThisItem.R.EndMin).Label
+                            & " " & ThisItem.R.Title & " (" & ThisItem.R.Organizer & ")")
+                  Width: |-
+                    =Parent.TemplateWidth
+                  X: |-
+                    =0
+                  Y: |-
+                    =0
+  scrAsk:
+    Properties:
+      Fill: =RGBA(255, 255, 255, 1)
+    Children:
+      - lblAsk:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="「" & gSel.Title & "」は定期予約です。どちらを開きますか？"
+            Width: |-
+              =900
+            X: |-
+              =200
+            Y: |-
+              =50
+      - btnAskOne:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =50
+            OnSelect: |-
+              =Set(gScope, "one"); Navigate(scrEdit)
+            Size: |-
+              =13
+            Text: |-
+              ="この回のみ"
+            Width: |-
+              =260
+            X: |-
+              =200
+            Y: |-
+              =120
+      - btnAskAll:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =50
+            OnSelect: |-
+              =Set(gScope, "all"); Navigate(scrEdit)
+            Size: |-
+              =13
+            Text: |-
+              ="定期的なアイテム全体"
+            Width: |-
+              =320
+            X: |-
+              =480
+            Y: |-
+              =120
+      - btnAskBack:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =50
+            OnSelect: |-
+              =Navigate(scrDay)
+            Size: |-
+              =13
+            Text: |-
+              ="戻る"
+            Width: |-
+              =120
+            X: |-
+              =820
+            Y: |-
+              =120
+      - lblAskNote:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="全体の変更は、今日以降の回にまとめて反映されます。終わった回は変わりません。"
+            Width: |-
+              =900
+            X: |-
+              =200
+            Y: |-
+              =200
+  scrEdit:
+    Properties:
+      Fill: =RGBA(255, 255, 255, 1)
+      OnVisible: |-
+        =Set(gSelDate, Date(RoundDown(gSel.DateKey / 10000, 0), Mod(RoundDown(gSel.DateKey / 100, 0), 100), Mod(gSel.DateKey, 100)));
+        Set(gCanEdit, gSel.DateKey >= gTodayKey && (gSel.Id = 0 || gSel.OwnerEmail = gMe || gIsAdmin));
+        ClearCollect(colDow,
+            ForAll(Table({N: 1, W: "月"}, {N: 2, W: "火"}, {N: 3, W: "水"}, {N: 4, W: "木"}, {N: 5, W: "金"}, {N: 6, W: "土"}, {N: 7, W: "日"}) As x,
+                {No: x.N, Name: x.W, On: x.N = Weekday(gSelDate, StartOfWeek.Monday)}));
+        Set(gMsg, "");
+        Set(gCanSkip, false);
+        Set(gBusy, false);
+        Set(gDelScope, "");
+        Reset(txtTitle); Reset(txtOrg); Reset(ddRoom); Reset(dpDate); Reset(ddStart); Reset(ddEnd);
+        Reset(ddRepeat); Reset(ddInterval); Reset(ddEndType); Reset(dpUntil); Reset(txtCount)
+    Children:
+      - lbl_txtTitle:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="用件"
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =40
+      - txtTitle:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: |-
+              =gSel.Title
+            Height: |-
+              =40
+            MaxLength: |-
+              =100
+            Size: |-
+              =13
+            Width: |-
+              =500
+            X: |-
+              =200
+            Y: |-
+              =40
+      - lbl_txtOrg:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="予約者"
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =95
+      - txtOrg:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: |-
+              =gSel.Organizer
+            Height: |-
+              =40
+            MaxLength: |-
+              =50
+            Size: |-
+              =13
+            Width: |-
+              =500
+            X: |-
+              =200
+            Y: |-
+              =95
+      - lbl_ddRoom:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="会議室"
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =150
+      - ddRoom:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Default: |-
+              =LookUp(colRooms, RoomNo = gSel.RoomNo).Name
+            Height: |-
+              =40
+            Items: |-
+              =colRooms
+            Items.Value: |-
+              =Name
+            Size: |-
+              =13
+            Width: |-
+              =300
+            X: |-
+              =200
+            Y: |-
+              =150
+      - lbl_dpDate:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="日付"
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =205
+      - dpDate:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: |-
+              =gSelDate
+            DisplayMode: |-
+              =If(gScope = "all", DisplayMode.Disabled, DisplayMode.Edit)
+            Height: |-
+              =40
+            OnChange: |-
+              =ClearCollect(colDow,
+                  ForAll(Table({N: 1, W: "月"}, {N: 2, W: "火"}, {N: 3, W: "水"}, {N: 4, W: "木"}, {N: 5, W: "金"}, {N: 6, W: "土"}, {N: 7, W: "日"}) As x,
+                      {No: x.N, Name: x.W, On: x.N = Weekday(dpDate.SelectedDate, StartOfWeek.Monday)}))
+            Size: |-
+              =13
+            Width: |-
+              =300
+            X: |-
+              =200
+            Y: |-
+              =205
+      - lbl_ddStart:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="時刻"
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =260
+      - ddStart:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Default: |-
+              =LookUp(colTimes, T = gSel.StartMin).Label
+            Height: |-
+              =40
+            Items: |-
+              =Filter(colTimes, T < gClose)
+            Items.Value: |-
+              =Label
+            Size: |-
+              =13
+            Width: |-
+              =140
+            X: |-
+              =200
+            Y: |-
+              =260
+      - ddEnd:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Default: |-
+              =LookUp(colTimes, T = gSel.EndMin).Label
+            Height: |-
+              =40
+            Items: |-
+              =Filter(colTimes, T > gOpen)
+            Items.Value: |-
+              =Label
+            Size: |-
+              =13
+            Width: |-
+              =140
+            X: |-
+              =380
+            Y: |-
+              =260
+      - lbl_ddRepeat:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="繰り返し"
+            Visible: |-
+              =ddRepeat.Visible
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =330
+      - ddRepeat:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Default: |-
+              ="繰り返さない"
+            Height: |-
+              =40
+            Items: |-
+              =["繰り返さない", "毎日", "毎週", "毎月(同じ日)", "毎月(第N曜日)", "毎月(最終曜日)"]
+            Size: |-
+              =13
+            Visible: |-
+              =gScope = "new"
+            Width: |-
+              =300
+            X: |-
+              =200
+            Y: |-
+              =330
+      - lbl_ddInterval:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="間隔"
+            Visible: |-
+              =ddInterval.Visible
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =385
+      - ddInterval:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Default: |-
+              =1
+            Height: |-
+              =40
+            Items: |-
+              =Sequence(12)
+            Items.Value: |-
+              =Value
+            Size: |-
+              =13
+            Visible: |-
+              =gScope = "new" && ddRepeat.Selected.Value <> "繰り返さない"
+            Width: |-
+              =140
+            X: |-
+              =200
+            Y: |-
+              =385
+      - lblUnit:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              =Switch(ddRepeat.Selected.Value, "毎日", "日ごと", "毎週", "週ごと", "か月ごと")
+            Visible: |-
+              =ddInterval.Visible
+            Width: |-
+              =150
+            X: |-
+              =350
+            Y: |-
+              =385
+      - lbl_galDow:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="曜日"
+            Visible: |-
+              =galDow.Visible
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =440
+      - galDow:
+          Control: Gallery@2.15.0
+          Variant: Horizontal
+          Properties:
+            Height: |-
+              =40
+            Items: |-
+              =colDow
+            TemplatePadding: |-
+              =0
+            TemplateSize: |-
+              =55
+            Visible: |-
+              =gScope = "new" && ddRepeat.Selected.Value = "毎週"
+            Width: |-
+              =385
+            X: |-
+              =200
+            Y: |-
+              =440
+          Children:
+            - btnDow:
+                Control: Classic/Button@2.2.0
+                Properties:
+                  Color: |-
+                    =If(ThisItem.On, RGBA(255, 255, 255, 1), RGBA(31, 39, 51, 1))
+                  Fill: |-
+                    =If(ThisItem.On, RGBA(56, 89, 155, 1), RGBA(200, 205, 212, 1))
+                  Height: |-
+                    =40
+                  HoverColor: |-
+                    =Self.Color
+                  HoverFill: |-
+                    =Self.Fill
+                  OnSelect: |-
+                    =Patch(colDow, LookUp(colDow, No = ThisItem.No), {On: !ThisItem.On})
+                  PressedFill: |-
+                    =Self.Fill
+                  Size: |-
+                    =13
+                  Text: |-
+                    =ThisItem.Name
+                  Width: |-
+                    =46
+                  X: |-
+                    =0
+                  Y: |-
+                    =0
+      - lbl_ddEndType:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              ="終わり方"
+            Visible: |-
+              =ddEndType.Visible
+            Width: |-
+              =150
+            X: |-
+              =40
+            Y: |-
+              =495
+      - ddEndType:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Default: |-
+              ="終了日"
+            Height: |-
+              =40
+            Items: |-
+              =["終了日", "回数"]
+            Size: |-
+              =13
+            Visible: |-
+              =gScope = "new" && ddRepeat.Selected.Value <> "繰り返さない"
+            Width: |-
+              =160
+            X: |-
+              =200
+            Y: |-
+              =495
+      - dpUntil:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: |-
+              =DateAdd(gSelDate, 90, TimeUnit.Days)
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Visible: |-
+              =ddEndType.Visible && ddEndType.Selected.Value = "終了日"
+            Width: |-
+              =220
+            X: |-
+              =375
+            Y: |-
+              =495
+      - txtCount:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: |-
+              ="10"
+            Format: |-
+              =TextFormat.Number
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Visible: |-
+              =ddEndType.Visible && ddEndType.Selected.Value = "回数"
+            Width: |-
+              =100
+            X: |-
+              =375
+            Y: |-
+              =495
+      - lblMsg:
+          Control: Label@2.5.1
+          Properties:
+            Color: |-
+              =RGBA(179, 38, 30, 1)
+            Height: |-
+              =240
+            Size: |-
+              =13
+            Text: |-
+              =gMsg
+            VerticalAlign: |-
+              =VerticalAlign.Top
+            Width: |-
+              =580
+            X: |-
+              =740
+            Y: |-
+              =40
+      - btnSkip:
+          Control: Classic/Button@2.2.0
+          Properties:
+            DisplayMode: |-
+              =If(gBusy, DisplayMode.Disabled, DisplayMode.Edit)
+            Height: |-
+              =40
+            OnSelect: |-
+              =Set(gSkip, true); Select(btnRun)
+            Size: |-
+              =13
+            Text: |-
+              ="空いている日だけ予約する"
+            Visible: |-
+              =gCanSkip
+            Width: |-
+              =280
+            X: |-
+              =740
+            Y: |-
+              =300
+      - lblScope:
+          Control: Label@2.5.1
+          Properties:
+            Height: |-
+              =40
+            Size: |-
+              =13
+            Text: |-
+              =If(gScope = "all", "定期予約の全体(今日以降)を変更します。", "この回だけを変更します。")
+            Visible: |-
+              =gCanEdit && StartsWith(gSel.SeriesId, "R-")
+            Width: |-
+              =580
+            X: |-
+              =740
+            Y: |-
+              =350
+      - btnSave:
+          Control: Classic/Button@2.2.0
+          Properties:
+            DisplayMode: |-
+              =If(gBusy, DisplayMode.Disabled, DisplayMode.Edit)
+            Height: |-
+              =45
+            OnSelect: |-
+              =Set(gSkip, false); Select(btnRun)
+            Size: |-
+              =13
+            Text: |-
+              =If(gScope = "new", "予約する", "変更を保存")
+            Visible: |-
+              =gCanEdit
+            Width: |-
+              =160
+            X: |-
+              =200
+            Y: |-
+              =580
+      - btnBack:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =45
+            OnSelect: |-
+              =Navigate(scrDay)
+            Size: |-
+              =13
+            Text: |-
+              ="戻る"
+            Width: |-
+              =120
+            X: |-
+              =380
+            Y: |-
+              =580
+      - btnDelOne:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =45
+            OnSelect: |-
+              =Set(gDelScope, "one")
+            Size: |-
+              =13
+            Text: |-
+              ="この回を削除"
+            Visible: |-
+              =gCanEdit && gScope = "one"
+            Width: |-
+              =160
+            X: |-
+              =740
+            Y: |-
+              =580
+      - btnDelFollow:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =45
+            OnSelect: |-
+              =Set(gDelScope, "following")
+            Size: |-
+              =13
+            Text: |-
+              ="この回以降を削除"
+            Visible: |-
+              =gCanEdit && gScope = "one" && StartsWith(gSel.SeriesId, "R-")
+            Width: |-
+              =200
+            X: |-
+              =920
+            Y: |-
+              =580
+      - btnDelAll:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =45
+            OnSelect: |-
+              =Set(gDelScope, "all")
+            Size: |-
+              =13
+            Text: |-
+              ="今日以降をすべて削除"
+            Visible: |-
+              =gCanEdit && gScope = "all"
+            Width: |-
+              =260
+            X: |-
+              =740
+            Y: |-
+              =580
+      - btnDelYes:
+          Control: Classic/Button@2.2.0
+          Properties:
+            DisplayMode: |-
+              =If(gBusy, DisplayMode.Disabled, DisplayMode.Edit)
+            Height: |-
+              =45
+            OnSelect: |-
+              =Set(gBusy, true);
+              Set(gFrom, If(gDelScope = "all", gTodayKey, gSel.DateKey));
+              ClearCollect(colDel,
+                  Filter(
+                      ForAll(Filter(Reservations, SeriesId = gSel.SeriesId && DateKey >= gFrom) As r, {Id: r.ID}),
+                      gDelScope <> "one" || Id = gSel.Id));
+              IfError(ForAll(colDel As x, Remove(Reservations, LookUp(Reservations, ID = x.Id))), Blank());
+              Refresh(Reservations);
+              Set(gLeft, CountRows(Filter(
+                  ForAll(Filter(Reservations, SeriesId = gSel.SeriesId && DateKey >= gFrom) As r, {Id: r.ID}) As a,
+                  !IsBlank(LookUp(colDel, Id = a.Id).Id))));
+              Set(gBusy, false);
+              Set(gDelScope, "");
+              If(gLeft = 0,
+                  Notify(CountRows(colDel) & "件を削除しました。", NotificationType.Success); Navigate(scrDay),
+                  Set(gMsg, gLeft & "件を削除できませんでした。権限を確認し、もう一度お試しください。"))
+            Size: |-
+              =13
+            Text: |-
+              =Switch(gDelScope, "one", "この回を削除します。よろしければ押す", "following", "この回以降を削除します。よろしければ押す", "今日以降をすべて削除します。よろしければ押す")
+            Visible: |-
+              =gDelScope <> ""
+            Width: |-
+              =440
+            X: |-
+              =740
+            Y: |-
+              =640
+      - btnRun:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Height: |-
+              =40
+            OnSelect: |-
+              =Set(gBusy, true);
+              Set(gMsg, "");
+              Set(gCanSkip, false);
+              Set(gForm, {
+                  Title: Trim(txtTitle.Text), Organizer: Trim(txtOrg.Text), RoomNo: ddRoom.Selected.RoomNo,
+                  StartMin: ddStart.Selected.T, EndMin: ddEnd.Selected.T,
+                  Day: If(gScope = "all", gSelDate, dpDate.SelectedDate),
+                  Repeat: If(gScope = "new", ddRepeat.Selected.Value, "繰り返さない"),
+                  Interval: ddInterval.Selected.Value,
+                  ByCount: ddEndType.Selected.Value = "回数",
+                  Times: IfError(Value(txtCount.Text), 0),
+                  Until: If(ddEndType.Selected.Value = "回数", DateAdd(dpDate.SelectedDate, 1, TimeUnit.Years), dpUntil.SelectedDate)});
+              
+              // 1. 入力の確認
+              Set(gMsg, If(
+                  IsBlank(gForm.Title), "用件を入力してください。",
+                  IsBlank(gForm.Organizer), "予約者を入力してください。",
+                  IsBlank(gForm.RoomNo), "会議室を選んでください。",
+                  IsBlank(gForm.Day), "日付を入力してください。",
+                  gForm.Day < Today(), "過去の日付には予約できません。",
+                  gForm.StartMin >= gForm.EndMin, "終了は開始より後にしてください。",
+                  gForm.Repeat = "繰り返さない", "",
+                  gForm.Repeat = "毎週" && IsEmpty(Filter(colDow, On)), "繰り返す曜日を選んでください。",
+                  gForm.ByCount && (IsBlank(gForm.Times) || gForm.Times < 1 || gForm.Times > 100 || Mod(gForm.Times, 1) <> 0), "回数は1〜100の整数で入力してください。",
+                  IsBlank(gForm.Until) || gForm.Until < gForm.Day, "繰り返しの終了日は、日付以降にしてください。",
+                  gForm.Until > DateAdd(gForm.Day, 1, TimeUnit.Years), "繰り返しは1年以内にしてください。",
+                  ""));
+              
+              // 2. 変更前の予約を控える(新規なら空、「全体」なら今日以降の全回)
+              Set(gFrom, If(gScope = "all", gTodayKey, gSel.DateKey));
+              ClearCollect(colSeries,
+                  ForAll(Filter(Reservations, SeriesId = gSel.SeriesId && DateKey >= gFrom) As r,
+                      {Id: r.ID, Title: r.Title, RoomNo: r.RoomNo, DateKey: r.DateKey, StartMin: r.StartMin, EndMin: r.EndMin, Organizer: r.Organizer}));
+              ClearCollect(colTarget, Filter(colSeries, gScope = "all" || (gScope = "one" && Id = gSel.Id)));
+              If(IsBlank(gMsg) && gScope <> "new",
+                  If(IsEmpty(colTarget), Set(gMsg, "この予約はすでに変更または削除されています。戻って確認してください。"),
+                     CountRows(Filter(colTarget As a, CountRows(Filter(colTarget As b, b.DateKey = a.DateKey)) > 1)) > 0,
+                     Set(gMsg, "同じ日に2回分が入っている日があるため、全体を変更できません。先にその日を「この回のみ」で直してください。")));
+              
+              // 3. 予約する日の一覧を作る
+              If(IsBlank(gMsg) && gScope = "all",
+                  ClearCollect(colDates, ForAll(colTarget As t, {DDay: gForm.Day, No: 0, DKey: t.DateKey})));
+              If(IsBlank(gMsg) && gScope <> "all",
+                  ClearCollect(colCand,
+                      Filter(
+                          ForAll(Sequence(If(gForm.Repeat = "繰り返さない", 1, DateDiff(gForm.Day, gForm.Until, TimeUnit.Days) + 1)),
+                              With({d: DateAdd(gForm.Day, Value - 1, TimeUnit.Days)},
+                                  {DDay: d, No: Value - 1, DKey: Year(d) * 10000 + Month(d) * 100 + Day(d)})),
+                          With({
+                              lastDay: Day(DateAdd(Date(Year(DDay), Month(DDay) + 1, 1), -1, TimeUnit.Days)),
+                              monthOk: Mod(Year(DDay) * 12 + Month(DDay) - Year(gForm.Day) * 12 - Month(gForm.Day), gForm.Interval) = 0},
+                              Switch(gForm.Repeat,
+                                  "毎日", Mod(No, gForm.Interval) = 0,
+                                  // 週は月曜始まりで数える
+                                  "毎週", LookUp(colDow As w, w.No = Weekday(DDay, StartOfWeek.Monday)).On
+                                      && Mod(RoundDown((No + Weekday(gForm.Day, StartOfWeek.Monday) - 1) / 7, 0), gForm.Interval) = 0,
+                                  "毎月(同じ日)", monthOk && Day(DDay) = Min(Day(gForm.Day), lastDay),
+                                  "毎月(第N曜日)", monthOk && Weekday(DDay) = Weekday(gForm.Day)
+                                      && RoundDown((Day(DDay) - 1) / 7, 0) = RoundDown((Day(gForm.Day) - 1) / 7, 0),
+                                  "毎月(最終曜日)", monthOk && Weekday(DDay) = Weekday(gForm.Day) && Day(DDay) + 7 > lastDay,
+                                  true))));
+                  ClearCollect(colDates,
+                      FirstN(Sort(colCand, DKey), If(gForm.Repeat <> "繰り返さない" && gForm.ByCount, gForm.Times, CountRows(colCand))));
+                  If(gForm.Repeat <> "繰り返さない" && gForm.ByCount && CountRows(colCand) < gForm.Times,
+                      Set(gMsg, "1年以内に入るのは" & CountRows(colCand) & "回までです。回数を減らしてください。"));
+                  If(!IsBlank(gMsg), false,
+                     IsEmpty(colDates), Set(gMsg, "指定した期間に該当する日がありません。"),
+                     CountRows(colDates) > 100, Set(gMsg, "一度に予約できるのは100回までです。終了日を早めてください。")));
+              
+              // 4. 空きの確認
+              If(IsBlank(gMsg),
+                  Set(gFrom, Min(colDates, DKey));
+                  Set(gTo, Max(colDates, DKey));
+                  Refresh(Reservations);
+                  ClearCollect(colAll,
+                      ForAll(Filter(Reservations, DateKey >= gFrom && DateKey <= gTo && RoomNo = gForm.RoomNo
+                              && StartMin < gForm.EndMin && EndMin > gForm.StartMin) As r,
+                          {Id: r.ID, DateKey: r.DateKey, StartMin: r.StartMin, EndMin: r.EndMin, Title: r.Title, Organizer: r.Organizer}));
+                  If(CountRows(colAll) >= 2000, Set(gMsg, "期間内の予約が多すぎて確認できません。終了日を早めてください。"));
+                  ClearCollect(colHit, Filter(colAll As h,
+                      IsBlank(LookUp(colTarget, Id = h.Id).Id) && !IsBlank(LookUp(colDates, DKey = h.DateKey).DKey)));
+                  ClearCollect(colFree, Filter(colDates As x, IsBlank(LookUp(colHit, DateKey = x.DKey).Id)));
+                  If(IsBlank(gMsg) && !IsEmpty(colHit) && (!gSkip || IsEmpty(colFree)),
+                      Set(gMsg, CountRows(colDates) & "回のうち" & (CountRows(colDates) - CountRows(colFree)) & "回は、すでに予約が入っています。" & Char(10)
+                          & Concat(FirstN(Sort(colHit, DateKey), 8),
+                              "・" & Mod(RoundDown(DateKey / 100, 0), 100) & "/" & Mod(DateKey, 100) & " "
+                              & RoundDown(StartMin / 60, 0) & ":" & Text(Mod(StartMin, 60), "00") & "-"
+                              & RoundDown(EndMin / 60, 0) & ":" & Text(Mod(EndMin, 60), "00") & " " & Title & " (" & Organizer & ")" & Char(10))
+                          & If(CountRows(colHit) > 8, "ほか" & (CountRows(colHit) - 8) & "件", ""));
+                      Set(gCanSkip, gScope = "new" && !IsEmpty(colFree))));
+              
+              // 5. 書き込み(同じ会議室・日付・開始の予約がすでにあれば、SlotKey の重複としてSharePointが拒否する)
+              If(IsBlank(gMsg) && gScope = "new",
+                  Set(gBatch, If(gForm.Repeat = "繰り返さない", "S-", "R-") & Text(GUID()));
+                  IfError(
+                      ForAll(colFree As x,
+                          Patch(Reservations, Defaults(Reservations),
+                              {Title: gForm.Title, RoomNo: gForm.RoomNo, DateKey: x.DKey, StartMin: gForm.StartMin, EndMin: gForm.EndMin,
+                               Organizer: gForm.Organizer, OwnerEmail: gMe, SeriesId: gBatch,
+                               SlotKey: gForm.RoomNo & "-" & x.DKey & "-" & gForm.StartMin})),
+                      Blank()));
+              If(IsBlank(gMsg) && gScope <> "new",
+                  IfError(
+                      ForAll(colTarget As x,
+                          Patch(Reservations, LookUp(Reservations, ID = x.Id),
+                              {Title: gForm.Title, RoomNo: gForm.RoomNo, DateKey: If(gScope = "all", x.DateKey, gFrom),
+                               StartMin: gForm.StartMin, EndMin: gForm.EndMin, Organizer: gForm.Organizer,
+                               SlotKey: gForm.RoomNo & "-" & If(gScope = "all", x.DateKey, gFrom) & "-" & gForm.StartMin})),
+                      Blank()));
+              
+              // 6. 書き込み後の再確認(ほぼ同時の予約による重複を取り消す)
+              If(IsBlank(gMsg),
+                  Refresh(Reservations);
+                  ClearCollect(colAfter,
+                      ForAll(Filter(Reservations, DateKey >= gFrom && DateKey <= gTo && RoomNo = gForm.RoomNo
+                              && StartMin < gForm.EndMin && EndMin > gForm.StartMin) As r,
+                          {Id: r.ID, DateKey: r.DateKey, StartMin: r.StartMin, EndMin: r.EndMin, SeriesId: r.SeriesId}));
+                  If(gScope = "new",
+                      // 新規: 同じ日に、番号の小さい(先に入った)予約があれば自分の分を取り消す
+                      ClearCollect(colMine, Filter(colAfter, SeriesId = gBatch));
+                      ClearCollect(colLose, Filter(colMine As m, CountRows(Filter(colAfter As o, o.DateKey = m.DateKey && o.Id < m.Id)) > 0));
+                      IfError(ForAll(colLose As x, Remove(Reservations, LookUp(Reservations, ID = x.Id))), Blank());
+                      Set(gMade, CountRows(colMine) - CountRows(colLose));
+                      If(gMade = 0, Set(gMsg, "予約できませんでした。直前に他の予約が入ったか、通信や権限に問題があります。")),
+                      // 変更: 全回が書き込めていて、他の予約と重なっていないこと。だめなら全回を元に戻す
+                      ClearCollect(colMine, Filter(colAfter As a, a.StartMin = gForm.StartMin && a.EndMin = gForm.EndMin && !IsBlank(LookUp(colTarget, Id = a.Id).Id)));
+                      ClearCollect(colLose, Filter(colAfter As a, IsBlank(LookUp(colTarget, Id = a.Id).Id) && !IsBlank(LookUp(colDates, DKey = a.DateKey).DKey)));
+                      If(CountRows(colMine) < CountRows(colTarget) || !IsEmpty(colLose),
+                          IfError(
+                              ForAll(colTarget As x,
+                                  Patch(Reservations, LookUp(Reservations, ID = x.Id),
+                                      {Title: x.Title, RoomNo: x.RoomNo, DateKey: x.DateKey, StartMin: x.StartMin, EndMin: x.EndMin, Organizer: x.Organizer,
+                                       SlotKey: x.RoomNo & "-" & x.DateKey & "-" & x.StartMin})),
+                              Blank());
+                          // 元に戻せたか、戻した先に他の予約が入っていないかを確かめる
+                          Set(gFrom, Min(colTarget, DateKey));
+                          Set(gTo, Max(colTarget, DateKey));
+                          Refresh(Reservations);
+                          ClearCollect(colBack,
+                              ForAll(Filter(Reservations, DateKey >= gFrom && DateKey <= gTo) As r,
+                                  {Id: r.ID, RoomNo: r.RoomNo, DateKey: r.DateKey, StartMin: r.StartMin, EndMin: r.EndMin}));
+                          ClearCollect(colBad, Filter(colTarget As t,
+                              CountRows(Filter(colBack As b, b.Id = t.Id && b.RoomNo = t.RoomNo && b.DateKey = t.DateKey && b.StartMin = t.StartMin && b.EndMin = t.EndMin)) = 0
+                              || CountRows(Filter(colBack As b, b.Id <> t.Id && b.RoomNo = t.RoomNo && b.DateKey = t.DateKey && b.StartMin < t.EndMin && b.EndMin > t.StartMin)) > 0));
+                          Set(gMsg, If(IsEmpty(colBad),
+                              "変更を取り消しました。直前に他の予約が入ったか、通信や権限に問題があります。戻って内容を確認してください。",
+                              "変更できず、元の時間にも正しく戻せなかった回があります: "
+                                  & Concat(Sort(colBad, DateKey), Mod(RoundDown(DateKey / 100, 0), 100) & "/" & Mod(DateKey, 100), "、")
+                                  & "。戻って表を確認し、時間を変えるか削除してください。")))));
+              
+              // 7. 結果の表示
+              Set(gBusy, false);
+              If(IsBlank(gMsg),
+                  Set(gDate, gForm.Day);
+                  If(gView > 0, Set(gView, gForm.RoomNo)); // 週表示なら、予約した会議室の週を出す
+                  If(gScope <> "new", Notify(CountRows(colTarget) & "件を変更しました。", NotificationType.Success),
+                     gMade = CountRows(colDates), Notify(gMade & "件を予約しました。", NotificationType.Success),
+                     Notify(CountRows(colDates) & "回のうち" & gMade & "回を予約しました。残りは予約できていません。", NotificationType.Warning));
+                  Navigate(scrDay))
+            Size: |-
+              =13
+            Text: |-
+              ="処理用"
+            Visible: |-
+              =false
+            Width: |-
+              =100
+            X: |-
+              =1200
+            Y: |-
+              =700
